@@ -11,7 +11,7 @@ Thank you for testing! Everything below uses **test mode**: no real money moves.
 
 ## 1. Install (5 minutes)
 
-1. Unzip `arionpay-for-whmcs-2.1.0.zip` into the WHMCS main folder (the one with `configuration.php`). It adds `modules/gateways/arionpay.php`, `modules/gateways/arionpay/` and `modules/gateways/callback/arionpay.php`.
+1. Unzip `arionpay-for-whmcs-2.1.1.zip` into the WHMCS main folder (the one with `configuration.php`). It adds `modules/gateways/arionpay.php`, `modules/gateways/arionpay/` and `modules/gateways/callback/arionpay.php`.
 2. *System Settings > Payment Gateways > All Payment Gateways*: activate **ArionPay Crypto**.
 3. Fill in:
    - **Public Key**: ArionPay dashboard > your store > API key (`pk_...`)
@@ -72,7 +72,7 @@ Untick **Test Mode**, connect a real wallet in ArionPay, and pay a small invoice
 
 For each step: OK, or what happened instead. If something went wrong, please include:
 
-- WHMCS version, PHP version, and the module version (2.1.0)
+- WHMCS version, PHP version, and the module version (2.1.1)
 - the matching lines from *Billing > Gateway Log* (they never contain keys)
 - a screenshot of the page with the problem
 - the ArionPay invoice id (shown in the payment page address after `/pay/`)

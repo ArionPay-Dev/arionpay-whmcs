@@ -58,7 +58,8 @@ function arionpay_config()
             'Size' => '60',
             'Description' => 'The signing secret on the Webhooks page of the ArionPay dashboard. It starts with whsec_. '
                 . 'Nothing else to paste: every invoice tells ArionPay to send its updates to <code>' . htmlspecialchars(arionpay_lib_callback_url(), ENT_QUOTES, 'UTF-8') . '</code> '
-                . '(you can also paste that address on the ArionPay Webhooks page to use "Send test webhook" there).',
+                . '(you can also paste that address on the ArionPay Webhooks page to use "Send test webhook" there).'
+                . arionpay_lib_system_url_warning(),
         ),
         'baseUrl' => array(
             'FriendlyName' => 'API Base URL',
@@ -92,7 +93,7 @@ function arionpay_link($params)
     $returnUrl = (string) $params['returnurl'];
     $expires = time() + ARIONPAY_WHMCS_PAY_TOKEN_TTL;
     $token = arionpay_lib_pay_token((string) $params['apiSecret'], $invoiceId, $expires, $returnUrl);
-    $action = rtrim((string) $params['systemurl'], '/') . '/modules/gateways/callback/' . ARIONPAY_WHMCS_MODULE . '.php';
+    $action = arionpay_lib_pay_form_action(isset($params['systemurl']) ? (string) $params['systemurl'] : '');
     $label = !empty($params['langpaynow']) ? (string) $params['langpaynow'] : 'Pay with Crypto';
 
     $e = function ($value) {

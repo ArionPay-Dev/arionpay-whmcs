@@ -2,7 +2,7 @@
 
 Lets your clients pay WHMCS invoices with cryptocurrency through [ArionPay](https://arionpay.com). The money goes straight to your own wallets: ArionPay never holds it.
 
-Version 2.1.0. **Not yet tested on a real WHMCS install.** It passes 29 checks against a stand-in of the WHMCS functions a gateway uses and a real ArionPay server. Please try **Test Mode** first (see below and `TESTING.md`).
+Version 2.1.1. **Not yet tested on a real WHMCS install.** It passes 29 checks against a stand-in of the WHMCS functions a gateway uses and a real ArionPay server. Please try **Test Mode** first (see below and `TESTING.md`).
 
 ## What you need
 
@@ -37,7 +37,7 @@ Nothing to paste: every invoice tells ArionPay to send its payment updates to
 https://YOUR-WHMCS-ADDRESS/modules/gateways/callback/arionpay.php
 ```
 
-(built from the **System URL** in WHMCS General Settings, so that must be your real public https address). If you also want to use **Send test webhook** in the ArionPay dashboard, paste the same address on its **Webhooks** page.
+(built from the **System URL** in WHMCS General Settings, so that must be your real public address; if it still starts with `http://`, the module sends the `https://` version and the settings page shows a warning, but please change it to `https://` in WHMCS too). If you also want to use **Send test webhook** in the ArionPay dashboard, paste the same address on its **Webhooks** page.
 
 Also check, in your ArionPay store settings, that **Old ArionPay (v1) integration compatibility** is off. This module needs the current webhook format.
 
@@ -66,6 +66,11 @@ Also check, in your ArionPay store settings, that **Old ArionPay (v1) integratio
 - The module sends ArionPay the invoice number, amount, currency and the link back to the invoice. It does not send your client's name or email.
 - The module keeps one small table, `mod_arionpay_invoices`, to remember which ArionPay invoice belongs to which WHMCS invoice.
 - Keys and secrets are never written to the Gateway Log.
+
+## Changes
+
+- **2.1.1**: the pay button now works when the WHMCS System URL starts with `http://` but the site redirects to `https://` (for example behind Cloudflare), or redirects between `www` and no `www`. Before, the redirect dropped the pay form and the client stayed on the callback page with `{"error":"method_not_allowed"}`. Payment updates are always requested on `https://`, and the settings page warns about an `http://` System URL.
+- **2.1.0**: every invoice tells ArionPay where to send its updates, so nothing has to be pasted into ArionPay.
 
 ## Upgrading from the old ArionPay module
 

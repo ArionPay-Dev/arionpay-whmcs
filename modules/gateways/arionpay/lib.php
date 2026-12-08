@@ -14,7 +14,7 @@ if (!defined('WHMCS')) {
 use WHMCS\Database\Capsule;
 
 const ARIONPAY_WHMCS_MODULE = 'arionpay';
-const ARIONPAY_WHMCS_VERSION = '2.1.0';
+const ARIONPAY_WHMCS_VERSION = '2.1.1';
 const ARIONPAY_WHMCS_DEFAULT_API = 'https://merchant.arionpay.com';
 const ARIONPAY_WHMCS_TABLE = 'mod_arionpay_invoices';
 const ARIONPAY_WHMCS_SIGNATURE_TOLERANCE = 300;
@@ -68,22 +68,81 @@ function arionpay_lib_base_url(array $params)
     return ($scheme === 'https' || ($scheme === 'http' && $local)) ? $url : null;
 }
 
+/** WHMCS's System URL from its settings ('' when unknown). */
+function arionpay_lib_system_url_setting()
+{
+    if (class_exists('WHMCS\\Config\\Setting')) {
+        return trim((string) \WHMCS\Config\Setting::getValue('SystemURL'));
+    }
+    return '';
+}
+
+/** True for an http:// address on a public host (the local machine may use http, for development). */
+function arionpay_lib_is_public_http($url)
+{
+    $parts = parse_url((string) $url);
+    if (!is_array($parts) || empty($parts['host']) || !isset($parts['scheme']) || strtolower($parts['scheme']) !== 'http') {
+        return false;
+    }
+    return !in_array(strtolower($parts['host']), array('localhost', '127.0.0.1', '[::1]', '::1'), true);
+}
+
+/**
+ * ArionPay only sends updates to https addresses, so a public http:// System URL is sent as https://.
+ * Sites behind Cloudflare or another proxy often serve https while WHMCS still has http:// saved.
+ */
+function arionpay_lib_https_for_public($url)
+{
+    return arionpay_lib_is_public_http($url) ? 'https://' . substr((string) $url, strlen('http://')) : (string) $url;
+}
+
 /** The address to paste into ArionPay, shown in the admin settings. */
 function arionpay_lib_callback_url()
 {
-    $base = '';
-    if (class_exists('WHMCS\\Config\\Setting')) {
-        $base = (string) \WHMCS\Config\Setting::getValue('SystemURL');
-    }
-    $base = $base !== '' ? rtrim($base, '/') : 'https://YOUR-WHMCS-ADDRESS';
+    $base = arionpay_lib_system_url_setting();
+    $base = $base !== '' ? rtrim(arionpay_lib_https_for_public($base), '/') : 'https://YOUR-WHMCS-ADDRESS';
     return $base . '/modules/gateways/callback/' . ARIONPAY_WHMCS_MODULE . '.php';
 }
 
-/** The callback address from WHMCS's own System URL (as passed to the module). */
+/** The callback address from WHMCS's own System URL (as passed to the module), always https on a public host. */
 function arionpay_lib_callback_url_from(array $gatewayParams)
 {
-    $base = isset($gatewayParams['systemurl']) ? rtrim((string) $gatewayParams['systemurl'], '/') : '';
+    $base = isset($gatewayParams['systemurl']) ? rtrim(arionpay_lib_https_for_public(trim((string) $gatewayParams['systemurl'])), '/') : '';
     return $base !== '' ? $base . '/modules/gateways/callback/' . ARIONPAY_WHMCS_MODULE . '.php' : arionpay_lib_callback_url();
+}
+
+/**
+ * Where the pay button posts: a path on the site the customer is already on (for example
+ * "/modules/gateways/callback/arionpay.php", or "/billing/modules/..." when WHMCS is in a folder).
+ * A full address would break when the site redirects it (http to https, or www to no www),
+ * because a browser that follows such a redirect turns the form post into a plain page load and drops the form.
+ */
+function arionpay_lib_pay_form_action($systemUrl)
+{
+    $tail = 'modules/gateways/callback/' . ARIONPAY_WHMCS_MODULE . '.php';
+    $path = parse_url((string) $systemUrl, PHP_URL_PATH);
+    $path = is_string($path) ? $path : '';
+    if ($path === '' || $path[0] !== '/') {
+        $path = '/';
+    }
+    // Only plain folder names; anything odd falls back to the site root.
+    if (!preg_match('#^/[A-Za-z0-9._~\-/]*$#', $path) || strpos($path, '//') !== false || strpos($path, '..') !== false) {
+        $path = '/';
+    }
+    return rtrim($path, '/') . '/' . $tail;
+}
+
+/** A warning for the admin settings page when the System URL is a public http:// address. */
+function arionpay_lib_system_url_warning()
+{
+    $url = arionpay_lib_system_url_setting();
+    if (!arionpay_lib_is_public_http($url)) {
+        return '';
+    }
+    return '<br><span style="color:#b45309;font-weight:bold">Your WHMCS System URL starts with http://. '
+        . 'Change it to ' . htmlspecialchars(arionpay_lib_https_for_public($url), ENT_QUOTES, 'UTF-8')
+        . ' in General Settings (General tab). This module already sends https to ArionPay, '
+        . 'but other WHMCS links and emails still use the http address.</span>';
 }
 
 // ---------------------------------------------------------------- signatures
@@ -664,6 +723,12 @@ function arionpay_lib_respond($status, array $body)
 function arionpay_lib_handle_webhook(array $gatewayParams, $rawBody, array $server)
 {
     if (!isset($server['REQUEST_METHOD']) || $server['REQUEST_METHOD'] !== 'POST') {
+        // A person in a browser (for example after a redirect dropped the pay-button form) gets words, not JSON.
+        if (isset($server['HTTP_ACCEPT']) && stripos((string) $server['HTTP_ACCEPT'], 'text/html') !== false) {
+            header('Allow: POST');
+            arionpay_lib_error_page(405, 'This page only works from the pay button. Please go back to your invoice and press the pay button again.', '');
+        }
+        header('Allow: POST');
         arionpay_lib_respond(405, array('error' => 'method_not_allowed'));
     }
     $secret = isset($gatewayParams['webhookSecret']) ? (string) $gatewayParams['webhookSecret'] : '';
