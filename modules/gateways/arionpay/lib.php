@@ -14,7 +14,7 @@ if (!defined('WHMCS')) {
 use WHMCS\Database\Capsule;
 
 const ARIONPAY_WHMCS_MODULE = 'arionpay';
-const ARIONPAY_WHMCS_VERSION = '2.1.1';
+const ARIONPAY_WHMCS_VERSION = '2.1.2';
 const ARIONPAY_WHMCS_DEFAULT_API = 'https://merchant.arionpay.com';
 const ARIONPAY_WHMCS_TABLE = 'mod_arionpay_invoices';
 const ARIONPAY_WHMCS_SIGNATURE_TOLERANCE = 300;
@@ -418,6 +418,13 @@ function arionpay_lib_apply_paid(array $gatewayParams, array $invoice, array $ro
     $arionpayInvoiceId = (string) $invoice['id'];
     $logData = arionpay_lib_log_fields($invoice);
 
+    // Anyone can pay a test invoice with pretend money on its checkout page: in live mode it never pays a WHMCS
+    // invoice, even one started while the gateway was still in test mode.
+    if (!empty($invoice['test']) && !arionpay_lib_is_test_mode($gatewayParams)) {
+        arionpay_lib_log($gatewayParams, $logData, 'This is a TEST invoice (paid with pretend money, no real payment), but the gateway is now in live mode. NOT paid.');
+        return 'not_paid_test_invoice';
+    }
+
     // Stops here if WHMCS does not know the invoice.
     checkCbInvoiceID($whmcsInvoiceId, $gatewayParams['name']);
     // Stops here on a replay: this transaction is already recorded.
@@ -759,8 +766,10 @@ function arionpay_lib_handle_webhook(array $gatewayParams, $rawBody, array $serv
     }
     $arionpayInvoiceId = isset($invoice['id']) && is_string($invoice['id']) ? $invoice['id'] : '';
 
-    // "Send test webhook" events describe a made-up invoice and never touch WHMCS.
-    if (!empty($event['test']) || strpos($event['id'], 'evt_test_') === 0 || strpos($arionpayInvoiceId, 'inv_test_') === 0) {
+    // "Send test webhook" events describe a made-up invoice (ids evt_test_... and inv_test_...) and never touch WHMCS.
+    // Not the top-level "test" flag: since ArionPay 2.0.78 real events of test invoices carry it too, and in Test Mode
+    // those still pay the WHMCS invoice (in live mode a test invoice never does: arionpay_lib_apply_paid).
+    if (strpos($event['id'], 'evt_test_') === 0 || strpos($arionpayInvoiceId, 'inv_test_') === 0) {
         arionpay_lib_log($gatewayParams, array('event' => $event['id']), 'Verified ArionPay test webhook received. Nothing changed.');
         arionpay_lib_respond(200, array('received' => true, 'test_event' => true));
     }

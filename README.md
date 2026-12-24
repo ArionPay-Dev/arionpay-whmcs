@@ -2,7 +2,7 @@
 
 Lets your clients pay WHMCS invoices with cryptocurrency through [ArionPay](https://arionpay.com). The money goes straight to your own wallets: ArionPay never holds it.
 
-Version 2.1.1. **Not yet tested on a real WHMCS install.** It passes 29 checks against a stand-in of the WHMCS functions a gateway uses and a real ArionPay server. Please try **Test Mode** first (see below and `TESTING.md`).
+Version 2.1.2. **Not yet tested on a real WHMCS install.** It passes 29 checks against a stand-in of the WHMCS functions a gateway uses and a real ArionPay server. Please try **Test Mode** first (see below and `TESTING.md`).
 
 ## What you need
 
@@ -69,6 +69,7 @@ Also check, in your ArionPay store settings, that **Old ArionPay (v1) integratio
 
 ## Changes
 
+- **2.1.2**: security: a TEST invoice (anyone can pay one with pretend money) no longer marks an invoice paid once the gateway is in live mode, even an invoice created while it was still in test mode: not by webhook, not when the customer comes back from the payment page. The Gateway Log says why. Also: in test mode, payments of test invoices are confirmed by the webhook again. Since ArionPay 2.0.78 their webhooks carry "test": true, and the plugin took them for "Send test webhook" events and ignored them.
 - **2.1.1**: the pay button now works when the WHMCS System URL starts with `http://` but the site redirects to `https://` (for example behind Cloudflare), or redirects between `www` and no `www`. Before, the redirect dropped the pay form and the client stayed on the callback page with `{"error":"method_not_allowed"}`. Payment updates are always requested on `https://`, and the settings page warns about an `http://` System URL.
 - **2.1.0**: every invoice tells ArionPay where to send its updates, so nothing has to be pasted into ArionPay.
 
